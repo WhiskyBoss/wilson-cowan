@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>神經群體模型 Wilson–Cowan｜E–I 群體速率與分岔</title>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2330;--ink:#e6edf3;--mut:#9fb0c3;--acc:#f0883e;--acc2:#58a6ff;--good:#3fb950;--bad:#f85149;--line:#30363d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC",sans-serif;line-height:1.55}
+header{padding:20px 16px 6px;max-width:1180px;margin:auto}
+h1{font-size:clamp(22px,4.5vw,34px);margin:0 0 4px}h1 .en{color:var(--acc);font-size:.62em;display:block;letter-spacing:.04em}
+.sub{color:var(--mut);margin:4px 0 10px;max-width:76ch}
+.banner{background:#2a1d0d;border:1px solid #8a5a1d;color:#ffd9a8;border-radius:10px;padding:9px 13px;font-size:14px;max-width:1180px;margin:8px auto}
+main{max-width:1180px;margin:auto;padding:8px 12px 30px;display:grid;gap:14px}
+.grid{display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:900px){.grid{grid-template-columns:1.15fr .85fr}.grid2{grid-template-columns:1fr 1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{font-size:17px;margin:0 0 4px}.card p{color:var(--mut);font-size:14px;margin:4px 0 10px}
+canvas{width:100%;height:auto;display:block;background:#0a0e14;border:1px solid var(--line);border-radius:10px;touch-action:manipulation}
+.legend{font-size:13px;color:var(--mut);margin-top:7px}.legend b.e{color:var(--acc)}.legend b.i{color:var(--acc2)}
+.controls{display:grid;gap:9px}
+.ctl{display:grid;grid-template-columns:118px 1fr 58px;align-items:center;gap:9px;font-size:14px}
+.ctl output{text-align:right;font-variant-numeric:tabular-nums;color:var(--acc)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:8px 13px;font-size:14px;cursor:pointer}
+button:hover{border-color:var(--acc)}button.on{background:var(--acc);color:#161006;border-color:var(--acc);font-weight:700}
+.eq{background:#0a0e14;border:1px solid var(--line);border-radius:10px;padding:10px 13px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;overflow-x:auto;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:9px;margin-top:10px}
+.stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.stat .k{font-size:12px;color:var(--mut)}.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:right}th:first-child,td:first-child{text-align:left}
+.stable{color:var(--good);font-weight:700}.unstable{color:var(--bad);font-weight:700}.saddle{color:#d29922;font-weight:700}
+footer{max-width:1180px;margin:auto;padding:0 16px 34px;color:var(--mut);font-size:13px}
+a{color:var(--acc2)}
+</style>
+</head>
+<body>
+<header>
+<h1>神經群體模型<span class="en">WILSON–COWAN E–I POPULATION-RATE MODEL</span></h1>
+<p class="sub">興奮性（E）與抑制性（I）兩群神經元的平均放電率如何互相追逐、穩定下來，或在某個輸入強度跨過門檻後突然開始振盪？拖動外部輸入 P，觀察相平面、零斜線（nullclines）、固定點穩定性與分岔圖即時連動。點按相平面可設定新的初始狀態。</p>
+</header>
+<div class="banner" role="note">⚠️ 教學模型，非醫療建議：本頁是 Wilson &amp; Cowan（1972）群體速率方程式的簡化教學模型（示意），參數為示範值，不代表任何真實腦區、疾病或治療；內容僅供教育與資訊用途，不能取代醫療專業意見。</div>
+<main>
+<section class="grid">
+<div class="card">
+<h2>相平面 Phase plane（點按設定初始狀態）</h2>
+<p>橫軸 E、縱軸 I。箭頭是向量場，曲線是兩條零斜線，交點即固定點；橘色軌跡是目前狀態的即時演化。</p>
+<canvas id="phase" width="640" height="560" aria-label="Wilson-Cowan 相平面"></canvas>
+<div class="legend"><b class="e">— E 零斜線</b>（dE/dt=0）　<b class="i">— I 零斜線</b>（dI/dt=0）　● 穩定固定點　○ 不穩定／鞍點　<span style="color:#fff">●</span> 目前狀態</div>
+<div class="stats">
+<div class="stat"><div class="k">目前 E</div><div class="v" id="stE">–</div></div>
+<div class="stat"><div class="k">目前 I</div><div class="v" id="stI">–</div></div>
+<div class="stat"><div class="k">狀態 regime</div><div class="v" id="stRegime">–</div></div>
+<div class="stat"><div class="k">振盪振幅（E 全距）</div><div class="v" id="stAmp">–</div></div>
+<div class="stat"><div class="k">近似週期</div><div class="v" id="stPeriod">–</div></div>
+</div>
+</div>
+<div class="card">
+<h2>參數與預設情境</h2>
+<div class="eq">τ<sub>E</sub> dE/dt = −E + S(w<sub>EE</sub>E − w<sub>EI</sub>I + P)<br>τ<sub>I</sub> dI/dt = −I + S(w<sub>IE</sub>E − w<sub>II</sub>I + Q)<br>S(x) = 1 / (1 + e<sup>−a(x−θ)</sup>)，a=1，θ=0</div>
+<div class="btns" id="presets">
+<button data-preset="rest">靜息（低輸入）</button>
+<button data-preset="osc" class="on">振盪</button>
+<button data-preset="high">高活動飽和</button>
+<button data-preset="weakI">弱抑制</button>
+<button data-preset="slowI">慢抑制</button>
+</div>
+<div class="controls" id="sliders"></div>
+<div class="btns">
+<button id="btnPause">⏸ 暫停</button>
+<button id="btnKick">⚡ 給 E 一次擾動 +0.35</button>
+<button id="btnReset">↺ 重設狀態</button>
+</div>
+<p>判讀方式：固定點的 Jacobian 特徵值實部全為負 → 穩定；出現共軛複數且實部轉正（Hopf 分岔）→ 軌跡被推向極限環，群體開始自發振盪。抑制通常比興奮慢（τ<sub>I</sub> &gt; τ<sub>E</sub>），正是振盪的關鍵。</p>
+<h2 style="margin-top:14px">固定點與穩定性（即時求解）</h2>
+<table><thead><tr><th>固定點 (E*, I*)</th><th>λ₁</th><th>λ₂</th><th>類型</th></tr></thead><tbody id="fpBody"></tbody></table>
+</div>
+</section>
+<section class="grid grid2">
+<div class="card">
+<h2>時間序列 Time series</h2>
+<p>最近一段時間的 E（橘）與 I（藍）；振盪時 I 落後 E，正是興奮先衝、抑制隨後壓制的循環。</p>
+<canvas id="series" width="640" height="340" aria-label="E 與 I 時間序列"></canvas>
+</div>
+<div class="card">
+<h2>分岔掃描 Bifurcation scan（對 P 延續掃描）</h2>
+<p>由低到高掃描外部輸入 P（前一點終態作下一點初值，即參數延續）：實心＝穩定固定點 E*，空心＝不穩定，橘色帶＝長時間模擬的 E 最小–最大範圍（極限環振幅）。直線標出目前 P。</p>
+<canvas id="bif" width="640" height="340" aria-label="對外部輸入 P 的分岔圖"></canvas>
+<div class="legend" id="onsetNote">振盪起始點計算中…</div>
+</div>
+</section>
+<section class="card">
+<h2>這個模型在說什麼？</h2>
+<p>Wilson–Cowan 方程式把一大群神經元壓縮成兩個數字：興奮群體與抑制群體的平均活動。興奮自我增強（w<sub>EE</sub>）也招募抑制（w<sub>IE</sub>）；抑制回頭壓制興奮（w<sub>EI</sub>）。當外部輸入 P 太弱，系統停在低活動固定點；P 增強到某點，固定點經 Hopf 分岔失穩，活動不再停住而繞著極限環振盪——這是理解腦波節律、興奮–抑制平衡（E/I balance）的入門玩具模型（教學模型）。真實皮層還包含適應、突觸動力學、空間傳播與噪聲，本頁皆未包含，結果僅為示意。</p>
+</section>
+</main>
+<footer>
+<p>免責聲明：本網站為非營利教育用途，內容為教學模型與示意模擬，非醫療建議，不構成任何診斷、治療或健康決策依據。方程式形式參考 Wilson &amp; Cowan (1972) 群體速率模型之常見簡化版本；參數為示範值。所有計算皆在本機瀏覽器完成，不蒐集任何資料。</p>
+</footer>
+<script>
+'use strict';
+/* ---------- core Wilson-Cowan mathematics ---------- */
+var DEFAULTS={wEE:10,wEI:8,wIE:10,wII:2,P:-2,Q:-4,tauE:1,tauI:2,a:1,theta:0};
+function sigmoid(x,p){p=p||DEFAULTS;var z=p.a*(x-p.theta);if(z>60)return 1;if(z<-60)return 0;return 1/(1+Math.exp(-z));}
+function sigmoidInv(y,p){p=p||DEFAULTS;var e=1e-12;y=Math.min(1-e,Math.max(e,y));return p.theta+Math.log(y/(1-y))/p.a;}
+function deriv(E,I,p){p=p||DEFAULTS;return [(-E+sigmoid(p.wEE*E-p.wEI*I+p.P,p))/p.tauE,
+                                            (-I+sigmoid(p.wIE*E-p.wII*I+p.Q,p))/p.tauI];}
+function rk4Step(E,I,dt,p){var k1=deriv(E,I,p),k2=deriv(E+dt/2*k1[0],I+dt/2*k1[1],p),
+  k3=deriv(E+dt/2*k2[0],I+dt/2*k2[1],p),k4=deriv(E+dt*k3[0],I+dt*k3[1],p);
+  return [E+dt/6*(k1[0]+2*k2[0]+2*k3[0]+k4[0]),I+dt/6*(k1[1]+2*k2[1]+2*k3[1]+k4[1])];}
+function jacobian(E,I,p){p=p||DEFAULTS;
+  var sE=sigmoid(p.wEE*E-p.wEI*I+p.P,p),sI=sigmoid(p.wIE*E-p.wII*I+p.Q,p);
+  var dE=p.a*sE*(1-sE),dI=p.a*sI*(1-sI);
+  return [[(-1+dE*p.wEE)/p.tauE,(-dE*p.wEI)/p.tauE],
+          [( dI*p.wIE)/p.tauI,(-1-dI*p.wII)/p.tauI]];}
+function eigen2(J){var tr=J[0][0]+J[1][1],det=J[0][0]*J[1][1]-J[0][1]*J[1][0];
+  var disc=tr*tr/4-det;
+  if(disc>=0){var s=Math.sqrt(disc);return [{re:tr/2+s,im:0},{re:tr/2-s,im:0}];}
+  var w=Math.sqrt(-disc);return [{re:tr/2,im:w},{re:tr/2,im:-w}];}
+function classify(eigs){var a=eigs[0],b=eigs[1];
+  if(Math.abs(a.im)>1e-9)return a.re<-1e-9?'穩定螺旋 stable spiral':(a.re>1e-9?'不穩定螺旋 unstable spiral':'中心／Hopf 臨界');
+  if(a.re*b.re<0)return '鞍點 saddle';
+  if(a.re<-1e-9&&b.re<-1e-9)return '穩定節點 stable node';
+  return '不穩定節點 unstable node';}
+function findFixedPoints(p){p=p||DEFAULTS;var found=[];
+  for(var gi=0;gi<=8;gi++)for(var gj=0;gj<=8;gj++){
+    var E=gi/8,I=gj/8,ok=false;
+    for(var it=0;it<60;it++){var F=deriv(E,I,p),J=jacobian(E,I,p);
+      var det=J[0][0]*J[1][1]-J[0][1]*J[1][0];if(Math.abs(det)<1e-14)break;
+      var dE=(-F[0]*J[1][1]+F[1]*J[0][1])/det,dI=(-J[0][0]*F[1]+J[1][0]*F[0])/det;
+      /* damped Newton keeps iterates in the unit square */
+      var step=1;while(step>1e-4&&(E+step*dE<-0.3||E+step*dE>1.3||I+step*dI<-0.3||I+step*dI>1.3))step/=2;
+      E+=step*dE;I+=step*dI;
+      if(Math.abs(step*dE)<1e-13&&Math.abs(step*dI)<1e-13){ok=true;break;}}
+    var r=deriv(E,I,p);
+    if(Math.abs(r[0])<1e-9&&Math.abs(r[1])<1e-9&&E>=-1e-9&&E<=1+1e-9&&I>=-1e-9&&I<=1+1e-9){
+      var dup=false;for(var k=0;k<found.length;k++)
+        if(Math.abs(found[k].E-E)<1e-6&&Math.abs(found[k].I-I)<1e-6)dup=true;
+      if(!dup){var eigs=eigen2(jacobian(E,I,p));
+        found.push({E:E,I:I,eigs:eigs,type:classify(eigs),
+          stable:eigs[0].re<-1e-9&&eigs[1].re<-1e-9,
+          saddle:eigs[0].re*eigs[1].re<0&&Math.abs(eigs[0].im)<1e-9});}}}
+  found.sort(function(x,y){return x.E-y.E;});return found;}
+/* E-nullcline: I as a function of E (analytic, by inverting the sigmoid) */
+function nullclineE(E,p){p=p||DEFAULTS;return (p.wEE*E+p.P-sigmoidInv(E,p))/p.wEI;}
+/* I-nullcline: E as a function of I */
+function nullclineI(I,p){p=p||DEFAULTS;return (sigmoidInv(I,p)+p.wII*I-p.Q)/p.wIE;}
+function simulate(p,E0,I0,T,dt){p=p||DEFAULTS;T=T||120;dt=dt||0.02;
+  var n=Math.round(T/dt),E=E0,I=I0,ts=[],Es=[],Is=[];
+  var mn=Infinity,mx=-Infinity,sum=0,cnt=0,peaks=[],prevE=E,prevSlope=0;
+  for(var s=0;s<=n;s++){var t=s*dt;
+    if(s%5===0){ts.push(t);Es.push(E);Is.push(I);}
+    if(t>T*0.55){if(E<mn)mn=E;if(E>mx)mx=E;sum+=E;cnt++;
+      var slope=E-prevE;
+      if(prevSlope>0&&slope<=0&&E>0.05)peaks.push(t);
+      prevSlope=slope;}
+    prevE=E;var nx=rk4Step(E,I,dt,p);E=nx[0];I=nx[1];}
+  var period=null;
+  if(peaks.length>=3){var gaps=[];for(var q=1;q<peaks.length;q++)gaps.push(peaks[q]-peaks[q-1]);
+    gaps.sort(function(x,y){return x-y;});period=gaps[Math.floor(gaps.length/2)];}
+  return {t:ts,E:Es,I:Is,endE:E,endI:I,minE:mn,maxE:mx,amp:mx-mn,
+          meanE:cnt?sum/cnt:E,period:period,peaks:peaks.length};}
+/* Parameter continuation over P: warm-start each point from the previous end state */
+function bifurcationScan(p,opts){p=Object.assign({},DEFAULTS,p||{});opts=opts||{};
+  var Pmin=opts.Pmin!==undefined?opts.Pmin:-6,Pmax=opts.Pmax!==undefined?opts.Pmax:3;
+  var n=opts.n||49,T=opts.T||60,dt=opts.dt||0.05,out=[];
+  var E=0.05,I=0.05;
+  for(var k=0;k<n;k++){var P=Pmin+(Pmax-Pmin)*k/(n-1);
+    var pk=Object.assign({},p,{P:P});
+    var sim=simulate(pk,E,I,T,dt);E=sim.endE;I=sim.endI;
+    out.push({P:P,fixed:findFixedPoints(pk),minE:sim.minE,maxE:sim.maxE,
+              amp:sim.amp,meanE:sim.meanE,period:sim.period});}
+  return out;}
+function oscillationOnset(scan,ampThresh){ampThresh=ampThresh||0.1;
+  for(var k=0;k<scan.length;k++)if(scan[k].amp>ampThresh)return scan[k].P;return null;}
+
+/* ---------- UI state ---------- */
+var PRESETS={
+  rest:{label:'靜息',p:{P:-5.5,Q:-4,wEI:8,tauI:2}},
+  osc:{label:'振盪',p:{P:-2,Q:-4,wEI:8,tauI:2}},
+  high:{label:'高活動',p:{P:2.5,Q:-4,wEI:8,tauI:2}},
+  weakI:{label:'弱抑制',p:{P:-1,Q:-4,wEI:3,tauI:2}},
+  slowI:{label:'慢抑制',p:{P:-2,Q:-4,wEI:8,tauI:5}}};
+var SLIDERS=[
+ {key:'P',label:'外部輸入 P',min:-6,max:3,step:0.05},
+ {key:'Q',label:'抑制輸入 Q',min:-8,max:2,step:0.05},
+ {key:'wEE',label:'wEE 興奮→興奮',min:0,max:16,step:0.1},
+ {key:'wEI',label:'wEI 抑制→興奮',min:0,max:16,step:0.1},
+ {key:'wIE',label:'wIE 興奮→抑制',min:0,max:16,step:0.1},
+ {key:'wII',label:'wII 抑制→抑制',min:0,max:8,step:0.1},
+ {key:'tauI',label:'τI 抑制時間常數',min:0.4,max:6,step:0.05}];
+var params=Object.assign({},DEFAULTS);
+var state={E:0.15,I:0.1,t:0,paused:false,history:[],scan:null,fixed:[],regime:'–',amp:0,period:null};
+function ctxOf(id){var c=document.getElementById(id);if(!c)return null;
+  try{return c.getContext('2d');}catch(e){return null;}}
+var phaseCtx=ctxOf('phase'),seriesCtx=ctxOf('series'),bifCtx=ctxOf('bif');
+
+function refreshAnalysis(){
+  state.fixed=findFixedPoints(params);
+  var sim=simulate(params,state.E,state.I,140,0.02);
+  state.amp=sim.amp;state.period=sim.period;
+  state.regime=sim.amp>0.08?'振盪（極限環）':(sim.meanE>0.65?'穩定高活動':(sim.meanE<0.2?'穩定低活動':'穩定中間態'));
+  state.scan=bifurcationScan(params,{n:49,T:60,dt:0.05});
+  var onset=oscillationOnset(state.scan,0.1);
+  var note=document.getElementById('onsetNote');
+  if(note)note.textContent=onset===null?'在此參數下，掃描範圍內未出現振幅 > 0.1 的振盪。':
+    '振盪起始（延續掃描中振幅首次 > 0.1）：P ≈ '+onset.toFixed(2)+'；目前 P = '+params.P.toFixed(2)+'。';
+  var body=document.getElementById('fpBody');
+  if(body){body.innerHTML=state.fixed.map(function(f){
+    function fmt(z){return z.re.toFixed(3)+(Math.abs(z.im)>1e-9?(z.im>0?'+':'−')+Math.abs(z.im).toFixed(3)+'i':'');}
+    var cls=f.saddle?'saddle':(f.stable?'stable':'unstable');
+    return '<tr><td>('+f.E.toFixed(3)+', '+f.I.toFixed(3)+')</td><td>'+fmt(f.eigs[0])+'</td><td>'+fmt(f.eigs[1])+'</td><td class="'+cls+'">'+f.type+'</td></tr>';
+  }).join('')||'<tr><td colspan="4">未找到固定點</td></tr>';}
+  var r=document.getElementById('stRegime');if(r)r.textContent=state.regime;
+  var a=document.getElementById('stAmp');if(a)a.textContent=state.amp.toFixed(3);
+  var pe=document.getElementById('stPeriod');if(pe)pe.textContent=state.period?state.period.toFixed(1)+' τ':'—';
+  drawBifurcation();
+}
+function axes(ctx,W,H,xlab,ylab){ctx.strokeStyle='#30363d';ctx.fillStyle='#9fb0c3';
+  ctx.font='13px system-ui';ctx.lineWidth=1;
+  ctx.strokeRect(46,14,W-62,H-52);
+  ctx.fillText(xlab,W/2-30,H-8);ctx.save();ctx.translate(14,H/2+30);ctx.rotate(-Math.PI/2);ctx.fillText(ylab,0,0);ctx.restore();}
+function drawPhase(){if(!phaseCtx)return;var c=phaseCtx.canvas,W=c.width,H=c.height;
+  var x0=46,y0=14,pw=W-62,ph=H-52;
+  var X=function(E){return x0+E*pw;},Y=function(I){return y0+(1-I)*ph;};
+  phaseCtx.clearRect(0,0,W,H);axes(phaseCtx,W,H,'E 興奮活動 →','I 抑制活動 →');
+  phaseCtx.fillStyle='#9fb0c3';phaseCtx.font='12px system-ui';
+  [0,0.5,1].forEach(function(v){phaseCtx.fillText(v.toFixed(1),X(v)-8,H-24);phaseCtx.fillText(v.toFixed(1),24,Y(v)+4);});
+  /* vector field */
+  phaseCtx.strokeStyle='rgba(159,176,195,.45)';phaseCtx.lineWidth=1;
+  for(var gi=0;gi<=10;gi++)for(var gj=0;gj<=10;gj++){var E=gi/10,I=gj/10,d=deriv(E,I,params);
+    var m=Math.hypot(d[0],d[1])||1,L=11;
+    phaseCtx.beginPath();phaseCtx.moveTo(X(E),Y(I));
+    phaseCtx.lineTo(X(E)+d[0]/m*L,Y(I)-d[1]/m*L);phaseCtx.stroke();}
+  /* nullclines */
+  function curve(fn,swap,color){phaseCtx.strokeStyle=color;phaseCtx.lineWidth=2.4;phaseCtx.beginPath();var started=false;
+    for(var s=0;s<=200;s++){var u=0.004+0.992*s/200,v=fn(u,params);
+      var E=swap?v:u,I=swap?u:v;
+      if(E<-0.05||E>1.05||I<-0.05||I>1.05){started=false;continue;}
+      var px=X(Math.min(1,Math.max(0,E))),py=Y(Math.min(1,Math.max(0,I)));
+      if(!started){phaseCtx.moveTo(px,py);started=true;}else phaseCtx.lineTo(px,py);}
+    phaseCtx.stroke();}
+  curve(nullclineE,false,'#f0883e');curve(nullclineI,true,'#58a6ff');
+  /* trajectory trail */
+  if(state.history.length>1){phaseCtx.strokeStyle='rgba(240,136,62,.75)';phaseCtx.lineWidth=2;phaseCtx.beginPath();
+    state.history.forEach(function(h,k){var px=X(h[0]),py=Y(h[1]);k?phaseCtx.lineTo(px,py):phaseCtx.moveTo(px,py);});
+    phaseCtx.stroke();}
+  /* fixed points */
+  state.fixed.forEach(function(f){phaseCtx.beginPath();phaseCtx.arc(X(f.E),Y(f.I),7,0,7);
+    if(f.stable){phaseCtx.fillStyle='#3fb950';phaseCtx.fill();}
+    phaseCtx.strokeStyle=f.saddle?'#d29922':'#f85149';phaseCtx.lineWidth=2.4;phaseCtx.stroke();});
+  phaseCtx.beginPath();phaseCtx.arc(X(state.E),Y(state.I),6,0,7);
+  phaseCtx.fillStyle='#fff';phaseCtx.fill();phaseCtx.strokeStyle='#f0883e';phaseCtx.lineWidth=2;phaseCtx.stroke();
+  var se=document.getElementById('stE');if(se)se.textContent=state.E.toFixed(3);
+  var si=document.getElementById('stI');if(si)si.textContent=state.I.toFixed(3);
+}
+function drawSeries(){if(!seriesCtx)return;var c=seriesCtx.canvas,W=c.width,H=c.height;
+  var x0=46,y0=14,pw=W-62,ph=H-52,h=state.history;
+  seriesCtx.clearRect(0,0,W,H);axes(seriesCtx,W,H,'時間（最近軌跡）→','活動');
+  function line(idx,color){seriesCtx.strokeStyle=color;seriesCtx.lineWidth=2.2;seriesCtx.beginPath();
+    h.forEach(function(p,k){var px=x0+pw*(h.length<2?0:k/(h.length-1)),py=y0+(1-p[idx])*ph;
+      k?seriesCtx.lineTo(px,py):seriesCtx.moveTo(px,py);});seriesCtx.stroke();}
+  line(0,'#f0883e');line(1,'#58a6ff');
+  seriesCtx.fillStyle='#f0883e';seriesCtx.fillText('E',x0+8,y0+16);
+  seriesCtx.fillStyle='#58a6ff';seriesCtx.fillText('I',x0+30,y0+16);}
+function drawBifurcation(){if(!bifCtx||!state.scan)return;var c=bifCtx.canvas,W=c.width,H=c.height;
+  var x0=46,y0=14,pw=W-62,ph=H-52,scan=state.scan;
+  var Pmin=scan[0].P,Pmax=scan[scan.length-1].P;
+  var X=function(P){return x0+(P-Pmin)/(Pmax-Pmin)*pw;},Y=function(E){return y0+(1-E)*ph;};
+  bifCtx.clearRect(0,0,W,H);axes(bifCtx,W,H,'外部輸入 P →','E* / E 範圍');
+  bifCtx.fillStyle='#9fb0c3';bifCtx.font='12px system-ui';
+  [Pmin,-3,0,Pmax].forEach(function(P){bifCtx.fillText(P.toFixed(0),X(P)-4,H-24);});
+  /* limit-cycle amplitude band */
+  bifCtx.fillStyle='rgba(240,136,62,.30)';bifCtx.beginPath();
+  scan.forEach(function(s,k){var px=X(s.P),py=Y(s.maxE);k?bifCtx.lineTo(px,py):bifCtx.moveTo(px,py);});
+  for(var k=scan.length-1;k>=0;k--)bifCtx.lineTo(X(scan[k].P),Y(scan[k].minE));
+  bifCtx.closePath();bifCtx.fill();
+  scan.forEach(function(s){s.fixed.forEach(function(f){
+    bifCtx.beginPath();bifCtx.arc(X(s.P),Y(f.E),3.4,0,7);
+    if(f.stable){bifCtx.fillStyle='#3fb950';bifCtx.fill();}
+    else{bifCtx.strokeStyle='#f85149';bifCtx.lineWidth=1.6;bifCtx.stroke();}});});
+  bifCtx.strokeStyle='#fff';bifCtx.setLineDash([5,4]);bifCtx.beginPath();
+  bifCtx.moveTo(X(params.P),y0);bifCtx.lineTo(X(params.P),y0+ph);bifCtx.stroke();bifCtx.setLineDash([]);
+}
+function buildSliders(){var box=document.getElementById('sliders');if(!box)return;
+  SLIDERS.forEach(function(s){var row=document.createElement('div');row.className='ctl';
+    row.innerHTML='<label for="sl-'+s.key+'">'+s.label+'</label>'+
+      '<input type="range" id="sl-'+s.key+'" min="'+s.min+'" max="'+s.max+'" step="'+s.step+'" value="'+params[s.key]+'">'+
+      '<output id="out-'+s.key+'">'+Number(params[s.key]).toFixed(2)+'</output>';
+    box.appendChild(row);
+    row.querySelector('input').addEventListener('input',function(ev){
+      params[s.key]=parseFloat(ev.target.value);
+      document.getElementById('out-'+s.key).textContent=params[s.key].toFixed(2);
+      clearPreset();refreshAnalysis();drawPhase();});});}
+function syncSliders(){SLIDERS.forEach(function(s){var el=document.getElementById('sl-'+s.key);
+  if(el)el.value=params[s.key];var o=document.getElementById('out-'+s.key);
+  if(o)o.textContent=Number(params[s.key]).toFixed(2);});}
+function clearPreset(){var b=document.querySelectorAll('#presets button');
+  for(var i=0;i<b.length;i++)b[i].classList.remove('on');}
+function applyPreset(name){var pr=PRESETS[name];if(!pr)return;
+  params=Object.assign({},DEFAULTS,pr.p);syncSliders();clearPreset();
+  var btn=document.querySelector('[data-preset="'+name+'"]');if(btn)btn.classList.add('on');
+  refreshAnalysis();drawPhase();}
+function init(){
+  buildSliders();
+  var pb=document.querySelectorAll('#presets button');
+  for(var i=0;i<pb.length;i++)(function(b){b.addEventListener('click',function(){applyPreset(b.getAttribute('data-preset'));});})(pb[i]);
+  var pause=document.getElementById('btnPause');
+  if(pause)pause.addEventListener('click',function(){state.paused=!state.paused;
+    pause.textContent=state.paused?'▶ 繼續':'⏸ 暫停';});
+  var kick=document.getElementById('btnKick');
+  if(kick)kick.addEventListener('click',function(){state.E=Math.min(1,state.E+0.35);drawPhase();});
+  var reset=document.getElementById('btnReset');
+  if(reset)reset.addEventListener('click',function(){state.E=0.15;state.I=0.1;state.history=[];drawPhase();});
+  var pc=document.getElementById('phase');
+  if(pc)pc.addEventListener('pointerdown',function(ev){var r=pc.getBoundingClientRect();
+    if(!r.width)return;
+    var px=(ev.clientX-r.left)/r.width*pc.width,py=(ev.clientY-r.top)/r.height*pc.height;
+    var E=(px-46)/(pc.width-62),I=1-(py-14)/(pc.height-52);
+    if(E>=0&&E<=1&&I>=0&&I<=1){state.E=E;state.I=I;state.history=[];drawPhase();}});
+  refreshAnalysis();drawPhase();drawSeries();
+  if(phaseCtx&&typeof requestAnimationFrame==='function'){
+    var last=0;
+    var loop=function(ts){requestAnimationFrame(loop);
+      if(state.paused)return;
+      if(ts-last<33)return;last=ts;
+      for(var s=0;s<6;s++){var nx=rk4Step(state.E,state.I,0.02,params);
+        state.E=nx[0];state.I=nx[1];state.t+=0.02;}
+      state.history.push([state.E,state.I]);
+      if(state.history.length>420)state.history.shift();
+      drawPhase();drawSeries();};
+    requestAnimationFrame(loop);}
+}
+window.__app={DEFAULTS:DEFAULTS,PRESETS:PRESETS,sigmoid:sigmoid,sigmoidInv:sigmoidInv,
+  deriv:deriv,rk4Step:rk4Step,jacobian:jacobian,eigen2:eigen2,classify:classify,
+  findFixedPoints:findFixedPoints,nullclineE:nullclineE,nullclineI:nullclineI,
+  simulate:simulate,bifurcationScan:bifurcationScan,oscillationOnset:oscillationOnset,
+  params:params,state:state,applyPreset:applyPreset,refreshAnalysis:refreshAnalysis,
+  getParams:function(){return params;}};
+if(document.readyState==='loading'&&!document.body)document.addEventListener('DOMContentLoaded',init);else init();
+</script>
+</body>
+</html>
